@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-class SettingsWindowController: NSObject {
+class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private let settingsStorage: SettingsStorage
     private let pingService: PingService
@@ -58,6 +58,7 @@ class SettingsWindowController: NSObject {
         window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
         window.isReleasedWhenClosed = false
 
+        window.delegate = self
         self.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -67,6 +68,16 @@ class SettingsWindowController: NSObject {
 
     func closeWindow() {
         window?.close()
+    }
+
+    // A closed window is let go, not kept for the next open: its hosting view stays subscribed
+    // to the ping service while it lives, so a window closed hours ago still rebuilt its whole
+    // view on every ping. The next open builds a new one; the frame autosave keeps its size and
+    // position.
+    func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow, closing === window else { return }
+        closing.contentView = nil
+        window = nil
     }
 
     var isWindowVisible: Bool {
